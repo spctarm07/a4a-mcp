@@ -1,0 +1,26 @@
+[project]
+name = "krpit-mcp"
+version = "0.1.1"
+description = "A4A API의 한국 상장사 시점정합 재무·공시 데이터를 Claude 같은 AI 에이전트에 연결하는 MCP 서버"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+keywords = ["mcp", "korea", "kospi", "kosdaq", "dart", "financial-data", "point-in-time", "backtesting"]
+dependencies = [
+    "mcp>=1.10,<2",
+    "httpx>=0.27",
+]
+
+[project.urls]
+Homepage = "https://a4a.kr"
+Repository = "https://github.com/spctarm07/a4a-mcp"
+
+[project.scripts]
+krpit-mcp = "krpit_mcp.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/krpit_mcp"]

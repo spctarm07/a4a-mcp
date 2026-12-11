@@ -1,0 +1,141 @@
+[한국어](README.md) · English
+
+# A4A API MCP — connect your AI to Korean listed-company financials and filings
+
+Ask an AI such as Claude "What was Samsung Electronics' revenue as known on 2019-05-01?" and it fetches the value **that was actually knowable on that date** from A4A API. No code to write, and setup is one line.
+
+A4A API is point-in-time data on financial statements and regulatory filings for companies listed on KOSPI and KOSDAQ. Delisted companies are kept, so it fits backtesting, factor research and filing analysis.
+
+- Overview and free sign-up: https://a4a.kr
+- Python examples: https://github.com/spctarm07/a4a-examples
+
+## Get started in 3 steps
+
+### 1. Get a free key
+
+Enter your email at https://a4a.kr/contact. Press the button in the confirmation mail and the key appears on screen. No card details are asked. The site is in Korean.
+
+### 2. Connect it to your AI
+
+You need `uv`. If you do not have it, run the one-line installer at https://docs.astral.sh/uv/ first.
+
+**Claude Code** — one line in the terminal
+
+```bash
+claude mcp add krpit --env KRPIT_API_KEY=your-key -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.1-py3-none-any.whl krpit-mcp
+```
+
+**Claude Desktop** — open `claude_desktop_config.json` from Settings → Developer → Edit Config, add the block below and restart the app.
+
+```json
+{
+  "mcpServers": {
+    "krpit": {
+      "command": "uvx",
+      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.1-py3-none-any.whl", "krpit-mcp"],
+      "env": { "KRPIT_API_KEY": "your-key" }
+    }
+  }
+}
+```
+
+**Cursor** — put the same block in `~/.cursor/mcp.json`. Other AI tools that use the `mcpServers` format work the same way.
+
+### 3. Ask in plain words
+
+```text
+Find the company that used to be called Daewoo Shipbuilding & Marine Engineering. Search by its Korean name 대우조선해양.
+```
+
+```text
+Show Samsung Electronics' trailing four-quarter revenue and operating profit as known on 2019-05-01.
+```
+
+```text
+Show how Hanwha Ocean's 2015 net income differed before and after the restatement.
+```
+
+```text
+Summarize the filings Samsung Electronics made in 2024 by type.
+```
+
+```text
+Tell me what my plan lets me see.
+```
+
+Company names in the data are Korean. Stock codes such as 005930 always work.
+
+## What you can ask for
+
+| Data | Contents |
+|---|---|
+| Point-in-time financials | 20 standard accounts, single-quarter values, trailing four quarters, ROE, debt ratio, factors. From 2011 |
+| Listed companies on a date | Delisted and merged companies are included for the period they were listed |
+| Filing events | Preliminary earnings, contracts, dividends, rights offerings, convertible bonds, buybacks and more, 90 types. From 2011 |
+| Event amounts and terms | Amount, price and dilution for convertible bonds, offerings and buybacks |
+| Other tables | Preliminary earnings figures, dividends, share counts, book value per share, insider and 5% holdings, supply contracts, refixings, company name history |
+| New filings | The time a filing first appeared, with key figures |
+| Changes only | Rows added or changed since your last fetch |
+
+There are no prices, volumes, market caps, fund flows or news. Compute PER and PBR from your own prices and the book value per share and share counts in A4A API. The tool descriptions tell the AI not to invent values that are not there.
+
+## What the free plan covers
+
+- The latest 5 core accounts for every listed company
+- Full history, past-date queries and filings for 50 sample companies
+- The same full access for 5 companies of your choice
+- One 7-day trial of the Plus plan
+
+When something is left out because of your plan, the AI tells you what was left out. Plans are compared at https://a4a.kr/pricing.
+
+## 11 tools
+
+The AI picks the right one, so there is nothing to memorize.
+
+| Tool | What it does |
+|---|---|
+| `find_company` | Find a company by name or stock code. Former names work too |
+| `get_fundamentals` | Financials as known on a date |
+| `get_universe` | Companies listed on a date |
+| `get_events` | Filing events |
+| `get_table` | Preliminary earnings, dividends, holdings, supply contracts, refixings, share counts, book value per share and more |
+| `get_new_filings` | New filings |
+| `get_changes` | Only what changed since last time |
+| `my_companies` | View or set your 5 chosen companies on the free plan |
+| `list_codes` | Names of financial items and event types |
+| `my_plan` | Your plan scope and today's usage |
+| `krpit_guide` | The full guide for AI agents |
+
+For large results, ask the AI to save a CSV file. The full result goes to the file and only a summary stays in the chat.
+
+## Your key stays on your computer
+
+This program runs on your computer and the key lives only in your local settings. Data is fetched from `https://api.a4a.kr` with your key. Nothing is sent anywhere else.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `KRPIT_API_KEY 환경변수가 비어 있습니다` | The key is missing. Check the `env` part of your connection settings |
+| Claude Desktop cannot find `uvx` | Run `which uvx` in a terminal and put the full path in `command` |
+| `[invalid_key]` | Copy the key again. Signing up again with the same email issues a new key |
+| `[plan_upgrade]` | The data is outside your plan. Read the notice the AI relays |
+| Connected but no tools appear | Quit the AI app completely and open it again |
+
+Tool descriptions and messages are written in Korean. AI agents read them without trouble and answer in your language.
+
+## Use the latest code
+
+The install address above is pinned to a version. To run the latest code in this repository, use the repository address instead.
+
+```bash
+claude mcp add krpit --env KRPIT_API_KEY=your-key -- uvx --from git+https://github.com/spctarm07/a4a-mcp krpit-mcp
+```
+
+## About the name
+
+The service is called A4A API. The program name `krpit-mcp` and the key prefix `krpit_` refer to the same service.
+
+## License
+
+MIT, for the code in this repository. Use of the data follows https://a4a.kr/terms.
