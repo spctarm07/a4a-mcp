@@ -22,7 +22,7 @@ https://a4a.kr/contact 에서 이메일만 적으면 됩니다. 확인 메일의
 **Claude Code** — 터미널에 한 줄
 
 ```bash
-claude mcp add krpit --env KRPIT_API_KEY=발급받은키 -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.1-py3-none-any.whl krpit-mcp
+claude mcp add krpit --env KRPIT_API_KEY=발급받은키 -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.2-py3-none-any.whl krpit-mcp
 ```
 
 **Claude Desktop** — 설정 → 개발자 → Edit Config에서 열리는 `claude_desktop_config.json`에 아래를 넣고 앱을 다시 켭니다.
@@ -32,7 +32,7 @@ claude mcp add krpit --env KRPIT_API_KEY=발급받은키 -- uvx --from https://a
   "mcpServers": {
     "krpit": {
       "command": "uvx",
-      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.1-py3-none-any.whl", "krpit-mcp"],
+      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.2-py3-none-any.whl", "krpit-mcp"],
       "env": { "KRPIT_API_KEY": "발급받은키" }
     }
   }
@@ -67,7 +67,7 @@ claude mcp add krpit --env KRPIT_API_KEY=발급받은키 -- uvx --from https://a
 
 | 데이터 | 내용 |
 |---|---|
-| 시점 재무 | 표준 계정 20개, 분기 단독, 최근 4분기 합, ROE, 부채비율, 팩터. 2011년부터 |
+| 시점 재무 | 표준 계정 24개, 분기 단독, 최근 4분기 합, ROE, 부채비율, 팩터. 2011년부터 |
 | 그날의 상장사 목록 | 상장폐지·합병된 회사도 그 기간에는 포함 |
 | 공시 이벤트 | 잠정실적, 수주, 배당, 유상증자, 전환사채, 자사주 등 90종. 2011년부터 |
 | 이벤트 금액·조건 | 전환사채·증자·자사주의 금액, 가격, 희석 비율 |

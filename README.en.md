@@ -22,7 +22,7 @@ You need `uv`. If you do not have it, run the one-line installer at https://docs
 **Claude Code** — one line in the terminal
 
 ```bash
-claude mcp add krpit --env KRPIT_API_KEY=your-key -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.1-py3-none-any.whl krpit-mcp
+claude mcp add krpit --env KRPIT_API_KEY=your-key -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.2-py3-none-any.whl krpit-mcp
 ```
 
 **Claude Desktop** — open `claude_desktop_config.json` from Settings → Developer → Edit Config, add the block below and restart the app.
@@ -32,7 +32,7 @@ claude mcp add krpit --env KRPIT_API_KEY=your-key -- uvx --from https://api.a4a.
   "mcpServers": {
     "krpit": {
       "command": "uvx",
-      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.1-py3-none-any.whl", "krpit-mcp"],
+      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.2-py3-none-any.whl", "krpit-mcp"],
       "env": { "KRPIT_API_KEY": "your-key" }
     }
   }
@@ -69,7 +69,7 @@ Company names in the data are Korean. Stock codes such as 005930 always work.
 
 | Data | Contents |
 |---|---|
-| Point-in-time financials | 20 standard accounts, single-quarter values, trailing four quarters, ROE, debt ratio, factors. From 2011 |
+| Point-in-time financials | 24 standard accounts, single-quarter values, trailing four quarters, ROE, debt ratio, factors. From 2011 |
 | Listed companies on a date | Delisted and merged companies are included for the period they were listed |
 | Filing events | Preliminary earnings, contracts, dividends, rights offerings, convertible bonds, buybacks and more, 90 types. From 2011 |
 | Event amounts and terms | Amount, price and dilution for convertible bonds, offerings and buybacks |

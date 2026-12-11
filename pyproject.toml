@@ -1,6 +1,6 @@
 [project]
 name = "krpit-mcp"
-version = "0.1.1"
+version = "0.1.2"
 description = "A4A API의 한국 상장사 시점정합 재무·공시 데이터를 Claude 같은 AI 에이전트에 연결하는 MCP 서버"
 readme = "README.md"
 requires-python = ">=3.10"

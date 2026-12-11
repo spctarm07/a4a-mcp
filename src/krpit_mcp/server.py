@@ -72,7 +72,7 @@ def _client() -> httpx.Client:
     global _http
     url, key = _settings()
     if _http is None or str(_http.base_url).rstrip("/") != url or _http.headers.get("X-API-Key") != key:
-        _http = httpx.Client(base_url=url, headers={"X-API-Key": key, "User-Agent": "krpit-mcp/0.1"}, timeout=120)
+        _http = httpx.Client(base_url=url, headers={"X-API-Key": key, "User-Agent": "krpit-mcp/0.1.2"}, timeout=120)
     return _http
 
 
@@ -337,7 +337,7 @@ def get_fundamentals(
     save_csv: SaveCsv = None,
 ) -> str:
     """시점 재무: asof 날짜에 '실제로 알 수 있었던' 재무값만(공시 다음 거래일부터, 그날까지의 최신 정정본).
-    표준계정 20개(누적값) + 분기 단독(*_q)·최근 4분기 합(*_ttm)·ROE·부채비율·팩터 15개. 금액은 원(value), 비율은 ratio(0.15=15%).
+    표준계정(누적값·기말잔액) + 분기 단독(*_q)·최근 4분기 합(*_ttm)·ROE·부채비율·팩터. 금액은 원(value), 비율은 ratio(0.15=15%).
     외화 공시 회사는 currency 확인. source=auto:unit_scale은 회사 단위 실수를 보정한 값(원래 값 as_filed_value).
     요금제: 라이트=모든 회사 최신 핵심 5개 + 샘플 50개사는 깊게(최근 12주는 숫자 가림) / 플러스=지금 상장사·최근 3년·오늘 기준 asof만 /
     연구용·올인원=전부(과거 asof·상장폐지 포함). 결과 맨 앞의 '⚠️ 사용자에게 전할 것'은 사용자에게 그대로 알릴 것."""
@@ -382,7 +382,7 @@ def get_events(
     max_rows: MaxRows = 100,
     save_csv: SaveCsv = None,
 ) -> str:
-    """공시 이벤트(2015년~): 거래소공시·주요사항보고서를 89종으로 분류(잠정실적·수주·배당·유상증자·전환사채·자사주·최대주주변경·
+    """공시 이벤트(2011년~): 거래소공시·주요사항보고서를 종류별로 분류(잠정실적·수주·배당·유상증자·전환사채·자사주·최대주주변경·
     거래정지·횡령배임 등). start~end는 valid_from(쓸 수 있게 된 날 = 접수 다음 거래일) 기준. 회사를 안 정하면 기간 366일 이내.
     dart_url로 원문을 열 수 있다. 요금제: 라이트는 샘플·내 회사만, 플러스는 지금 상장사·최근 3년."""
     p = {"start": start, "end": end, "types": types, "categories": categories, "include_amendments": include_amendments,
@@ -525,7 +525,7 @@ def get_changes(
 def my_companies(
     set_companies: Annotated[list[str] | None, Field(description="고를 회사 전체 목록(최대 5개, 종목코드·고유번호·이름). 비우면 지금 목록만 보기")] = None,
 ) -> str:
-    """라이트 요금제: 샘플 50개사 밖에서 '내가 고른 회사' 5개까지 깊게(재무 2011~·공시 2015~·과거 시점 조회) 볼 수 있다.
+    """라이트 요금제: 샘플 50개사 밖에서 '내가 고른 회사' 5개까지 깊게(재무·공시 2011~·과거 시점 조회) 볼 수 있다.
     set_companies를 주면 목록을 통째로 바꾼다. 빈자리에 더하기는 언제든, 이미 고른 회사를 빼고 바꾸기는 30일마다.
     다른 요금제는 모든 회사가 이미 보여 필요 없다. 바꾸기 전에 사용자에게 어느 회사를 고를지 꼭 확인할 것."""
     if not set_companies:
@@ -536,8 +536,8 @@ def my_companies(
 
 @mcp.tool()
 def list_codes(what: Literal["items", "event_types"]) -> str:
-    """이름 목록: items = get_fundamentals에 넣는 항목(표준계정 20 + 파생·팩터 41, kind로 누적/잔액/비율 구분),
-    event_types = get_events에 넣는 이벤트 종류(89종)와 분류. 항목·종류 이름은 지어내지 말고 여기서 확인할 것."""
+    """이름 목록: items = get_fundamentals에 넣는 항목(표준계정·파생지표·팩터, kind로 누적/잔액/비율 구분),
+    event_types = get_events에 넣는 이벤트 종류와 분류. 항목·종류 이름은 지어내지 말고 여기서 확인할 것."""
     path = "/v1/items" if what == "items" else "/v1/event-types"
     return _table(_json(path), max_rows=200, save_csv=None)
 
