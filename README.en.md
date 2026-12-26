@@ -83,7 +83,8 @@ There are no prices, volumes, market caps, fund flows or news. Compute PER and P
 
 - The latest 5 core accounts for every listed company
 - Full history, past-date queries and filings for 50 sample companies
-- The same full access for 5 companies of your choice
+- The same full access for 20 companies of your choice
+- The complete list of companies listed on any past date, plus one year of classified filings, preliminary earnings and dividends for every company. Values from the last 12 weeks are hidden
 - One 7-day trial of the Plus plan
 
 When something is left out because of your plan, the AI tells you what was left out. Plans are compared at https://a4a.kr/pricing.
@@ -101,7 +102,7 @@ The AI picks the right one, so there is nothing to memorize.
 | `get_table` | Preliminary earnings, dividends, holdings, supply contracts, refixings, share counts, book value per share and more |
 | `get_new_filings` | New filings |
 | `get_changes` | Only what changed since last time |
-| `my_companies` | View or set your 5 chosen companies on the free plan |
+| `my_companies` | View or set your 20 chosen companies on the free plan and Plus |
 | `list_codes` | Names of financial items and event types |
 | `my_plan` | Your plan scope and today's usage |
 | `krpit_guide` | The full guide for AI agents |
