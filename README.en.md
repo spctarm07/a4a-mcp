@@ -22,7 +22,7 @@ You need `uv`. If you do not have it, run the one-line installer at https://docs
 **Claude Code** — one line in the terminal
 
 ```bash
-claude mcp add krpit --env KRPIT_API_KEY=your-key -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.2-py3-none-any.whl krpit-mcp
+claude mcp add krpit --env KRPIT_API_KEY=your-key -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.3-py3-none-any.whl krpit-mcp
 ```
 
 **Claude Desktop** — open `claude_desktop_config.json` from Settings → Developer → Edit Config, add the block below and restart the app.
@@ -32,7 +32,7 @@ claude mcp add krpit --env KRPIT_API_KEY=your-key -- uvx --from https://api.a4a.
   "mcpServers": {
     "krpit": {
       "command": "uvx",
-      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.2-py3-none-any.whl", "krpit-mcp"],
+      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.3-py3-none-any.whl", "krpit-mcp"],
       "env": { "KRPIT_API_KEY": "your-key" }
     }
   }
@@ -89,7 +89,7 @@ There are no prices, volumes, market caps, fund flows or news. Compute PER and P
 
 When something is left out because of your plan, the AI tells you what was left out. Plans are compared at https://a4a.kr/pricing.
 
-## 11 tools
+## 12 tools
 
 The AI picks the right one, so there is nothing to memorize.
 
@@ -99,12 +99,13 @@ The AI picks the right one, so there is nothing to memorize.
 | `get_fundamentals` | Financials as known on a date |
 | `get_universe` | Companies listed on a date |
 | `get_events` | Filing events |
-| `get_table` | Preliminary earnings, dividends, holdings, supply contracts, refixings, share counts, book value per share and more |
+| `get_table` | Restated figures, preliminary earnings, dividends, holdings, supply contracts, refixings, share counts, book value per share and more |
 | `get_new_filings` | New filings |
 | `get_changes` | Only what changed since last time |
 | `my_companies` | View or set your 20 chosen companies on the free plan and Plus |
 | `list_codes` | Names of financial items and event types |
 | `my_plan` | Your plan scope and today's usage |
+| `plus_trial` | View, start or end the 7-day Plus trial. Just ask the AI to start it |
 | `krpit_guide` | The full guide for AI agents |
 
 For large results, ask the AI to save a CSV file. The full result goes to the file and only a summary stays in the chat.

@@ -22,7 +22,7 @@ https://a4a.kr/contact 에서 이메일만 적으면 됩니다. 확인 메일의
 **Claude Code** — 터미널에 한 줄
 
 ```bash
-claude mcp add krpit --env KRPIT_API_KEY=발급받은키 -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.2-py3-none-any.whl krpit-mcp
+claude mcp add krpit --env KRPIT_API_KEY=발급받은키 -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.3-py3-none-any.whl krpit-mcp
 ```
 
 **Claude Desktop** — 설정 → 개발자 → Edit Config에서 열리는 `claude_desktop_config.json`에 아래를 넣고 앱을 다시 켭니다.
@@ -32,7 +32,7 @@ claude mcp add krpit --env KRPIT_API_KEY=발급받은키 -- uvx --from https://a
   "mcpServers": {
     "krpit": {
       "command": "uvx",
-      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.2-py3-none-any.whl", "krpit-mcp"],
+      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.3-py3-none-any.whl", "krpit-mcp"],
       "env": { "KRPIT_API_KEY": "발급받은키" }
     }
   }
@@ -89,7 +89,7 @@ claude mcp add krpit --env KRPIT_API_KEY=발급받은키 -- uvx --from https://a
 
 요금제 때문에 빠진 자료가 있으면 AI가 무엇이 빠졌는지 알려 줍니다. 요금제 비교는 https://a4a.kr/pricing 에 있습니다.
 
-## 도구 11개
+## 도구 12개
 
 AI가 알아서 골라 쓰므로 외울 필요는 없습니다.
 
@@ -99,12 +99,13 @@ AI가 알아서 골라 쓰므로 외울 필요는 없습니다.
 | `get_fundamentals` | 그날 알 수 있던 재무 |
 | `get_universe` | 그날 상장돼 있던 회사 목록 |
 | `get_events` | 공시 이벤트 |
-| `get_table` | 잠정실적, 배당, 지분, 공급계약, 리픽싱, 주식 수, 주당순자산 등 |
+| `get_table` | 정정으로 바뀐 숫자, 잠정실적, 배당, 지분, 공급계약, 리픽싱, 주식 수, 주당순자산 등 |
 | `get_new_filings` | 새 공시 |
 | `get_changes` | 지난번 이후 바뀐 것만 |
 | `my_companies` | 라이트와 플러스에서 내가 고른 20개사 보기·정하기 |
 | `list_codes` | 재무 항목과 이벤트 종류 이름 목록 |
 | `my_plan` | 내 요금제 범위와 오늘 사용량 |
+| `plus_trial` | 플러스 7일 체험 보기·시작·끝내기. "플러스 체험 시작해 줘"라고 말하면 됩니다 |
 | `krpit_guide` | AI용 설명서 전체 |
 
 결과가 크면 AI에게 "CSV 파일로 저장해 줘"라고 하세요. 전체를 파일로 저장하고 대화에는 요약만 남깁니다.

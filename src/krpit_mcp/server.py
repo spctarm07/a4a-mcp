@@ -4,7 +4,7 @@
 - 데이터는 **반드시 krpit HTTP API(/v1/...)를 손님 키(X-API-Key)로** 받는다. 파일을 직접 읽지 않는다
   → 요금제 범위·사용량 기록·개인 이름 익명화가 API 한 곳에서 그대로 적용된다.
 - 응답의 hidden(요금제 때문에 빠진 것)은 지우지 않고 맨 앞에 "사용자에게 전할 것"으로 붙인다.
-- /v1 주소를 1:1로 늘어놓지 않고 AI가 쓰기 쉬운 도구 11개로 묶는다.
+- /v1 주소를 1:1로 늘어놓지 않고 AI가 쓰기 쉬운 도구 12개로 묶는다.
 
 설정(환경변수)
 - KRPIT_API_KEY  (필수) 발급받은 키 krpit_…  — 손님 컴퓨터에만 둔다.
@@ -30,6 +30,8 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import Field
 
+from krpit_mcp import __version__
+
 DEFAULT_URL = "https://api.a4a.kr"  # 공개 주소(2026-12-08 공개). 내 컴퓨터의 서버를 쓰려면 KRPIT_API_URL=http://127.0.0.1:8000
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 DIRECTORY_TTL = 3600  # 회사 목록(이름 → 코드)은 한 시간 동안 다시 부르지 않음
@@ -39,6 +41,7 @@ INSTRUCTIONS = """A4A API(프로그램 안 이름 krpit) = 한국 상장사(코�
 - 주가·거래량·시가총액·수급·공매도·컨센서스·뉴스는 A4A API에 없다. 있는 척 지어내지 말고 "A4A API에는 없다"고 말할 것.
   PER·PBR은 사용자가 가진 주가로 계산하도록 안내(BPS는 get_table('per-share'), 주식 수는 get_table('shares')).
 - 백테스트에서 날짜 D의 값은 asof=D로 조회한 값만 쓸 것(공시 다음 거래일부터 유효). 종목 목록도 get_universe(asof=D) — 상장폐지 회사 포함.
+- 여러 회사를 견주거나 순위를 매길 땐 get_fundamentals에 max_age_days=550을 넣을 것(몇 년 전 결산이 마지막인 회사가 섞이지 않게).
 - 손익·현금흐름 표준계정은 그해 누적. 분기 단독은 *_q, 최근 4분기 합은 *_ttm(list_codes('items')로 이름 확인, 이름을 지어내지 말 것).
 - 회사는 옛 이름으로 불러도 된다(대우조선해양 → 한화오션). 옛 이름으로 찾았으면 find_company의 former_name을 보고 "지금은 ○○"라고 알려 줄 것.
 - 결과 맨 앞에 '⚠️ 사용자에게 전할 것'이 있으면(요금제 때문에 빠진 자료) 숨기지 말고 사용자에게 그대로 알려 줄 것.
@@ -72,7 +75,7 @@ def _client() -> httpx.Client:
     global _http
     url, key = _settings()
     if _http is None or str(_http.base_url).rstrip("/") != url or _http.headers.get("X-API-Key") != key:
-        _http = httpx.Client(base_url=url, headers={"X-API-Key": key, "User-Agent": "krpit-mcp/0.1.2"}, timeout=120)
+        _http = httpx.Client(base_url=url, headers={"X-API-Key": key, "User-Agent": f"krpit-mcp/{__version__}"}, timeout=120)
     return _http
 
 
@@ -100,7 +103,7 @@ def _get(path: str, params: dict | None = None, *, auth: bool = True) -> httpx.R
             raise ToolError(f"A4A API 서버에 연결하지 못했습니다({type(e).__name__}). 주소 {c.base_url} 와 인터넷 연결을 확인해 주세요.")
         if r.status_code in (429, 503) and attempt < 2:
             wait = min(int(r.headers.get("Retry-After", "2") or 2), 10)
-            if "daily_limit" not in r.text:  # 하루 한도는 기다려도 안 풀림
+            if "daily_limit" not in r.text and "daily_row_limit" not in r.text:  # 하루 한도는 기다려도 안 풀림
                 time.sleep(wait)
                 continue
         break
@@ -110,7 +113,7 @@ def _get(path: str, params: dict | None = None, *, auth: bool = True) -> httpx.R
         except ValueError:
             err = {}
         code, msg = err.get("code", f"http_{r.status_code}"), err.get("message", r.text[:300])
-        tip = (" — 이 안내를 사용자에게 그대로 전해 주세요." if code in ("plan_upgrade", "not_subscribed", "daily_limit")
+        tip = (" — 이 안내를 사용자에게 그대로 전해 주세요." if code in ("plan_upgrade", "not_subscribed", "daily_limit", "daily_row_limit")
                else " — A4A API 서버 쪽 문제입니다. 잠시 뒤 다시 시도하고, 계속되면 A4A API(a4a.kr)에 알려 주세요." if r.status_code >= 500 else "")
         raise ToolError(f"[{code}] {msg}{tip}")
     return r
@@ -120,10 +123,10 @@ def _json(path: str, params: dict | None = None) -> dict:
     return _get(path, params).json()
 
 
-def _post_json(path: str, body: dict) -> dict:
-    """바꾸는 요청(지금은 '내가 고른 회사'뿐). 오류 안내는 _get과 같은 모양."""
+def _post_json(path: str, body: dict | None = None, method: str = "POST") -> dict:
+    """바꾸는 요청('내가 고른 회사'와 체험뿐). 오류 안내는 _get과 같은 모양. 두 번 바꾸지 않게 다시 묻지 않는다."""
     try:
-        r = _client().post(path, json=body)
+        r = _client().request(method, path, json=body)
     except httpx.HTTPError as e:
         raise ToolError(f"A4A API 서버에 연결하지 못했습니다({type(e).__name__}).")
     if r.status_code >= 400:
@@ -274,6 +277,8 @@ def _table(payload: dict, *, max_rows: int, save_csv: str | None, columns: list[
         data = [{k: r.get(k) for k in keep} for r in data]
     out: dict[str, Any] = {k: payload[k] for k in ("asof", "start", "end", "since") if k in payload}
     out["count"] = len(data)
+    if payload.get("stale"):
+        out["stale"] = payload["stale"]
     if summary:
         out["summary"] = summary
     locked = sum(1 for r in data if r.get("locked"))
@@ -313,13 +318,16 @@ def find_company(
     옛 이름으로도 찾는다(대우조선해양 → 한화오션): former_name 칸에 그 옛 이름과 끝난 날이 나온다('추정'이면 날짜는 '늦어도 이날').
     corp_name은 지금 이름 — 사용자가 옛 이름으로 물었으면 "지금은 ○○"라고 알려 줄 것. 이름 기록 전체는 get_table('name-history').
     다른 도구에는 회사 이름(옛 이름 포함)을 그대로 넣어도 되지만, 이름이 여러 회사에 걸리면 여기서 종목코드를 먼저 확인할 것.
+    상장이 끝난 회사는 listed_to(끝난 뒤 첫날)·end_reason(이유)·end_evidence(근거 공시)도 나온다 — 지금 아는 사실이라 백테스트 조건으로는 쓰지 말 것.
     market은 '지금' 상태(상장폐지 회사는 '기타'). 그날 상장돼 있었는지는 get_universe(asof)로."""
     found = _search(query)
     _, hidden = _companies()
     rows = [{"corp_code": r.get("corp_code"), "stock_code": r.get("stock_code"), "corp_name": r.get("corp_name"),
              "market_now": MARKET_KO.get(r.get("corp_cls"), r.get("corp_cls")), "induty_code": r.get("induty_code"),
              "fiscal_month": r.get("acc_mt"), "is_financial": r.get("is_financial")}
-            | ({"former_name": r["former_name"]} if r.get("former_name") else {}) for r in found[:limit]]
+            | ({"former_name": r["former_name"]} if r.get("former_name") else {})
+            | ({"listed_from": r.get("listed_from"), "listed_to": r["listed_to"], "end_reason": r.get("end_reason_ko"),
+                "end_evidence": r.get("end_evidence")} if r.get("listed_to") else {}) for r in found[:limit]]
     if not rows:
         return _hidden_lines(hidden) + f"'{query}'에 맞는 회사가 없습니다. 이름 일부나 종목코드로 다시 찾아 보세요."
     return _table({"data": rows}, max_rows=limit, save_csv=None) + (
@@ -331,6 +339,7 @@ def get_fundamentals(
     asof: Date,
     companies: Companies = None,
     items: Annotated[list[str] | None, Field(description="항목 이름(list_codes('items')로 확인). 예: revenue_ttm, roe_ttm, debt_ratio. 종목을 비우면 20개 이하 필수")] = None,
+    max_age_days: Annotated[int | None, Field(ge=1, description="결산일이 이 날수보다 오래된 줄을 뺌. 여러 회사를 견주거나 순위를 매길 땐 550")] = None,
     all_periods: Annotated[bool, Field(description="false: 회사·항목별 가장 최근 결산기만 / true: asof까지 나온 모든 결산기(회사 지정 필수)")] = False,
     columns: Columns = None,
     max_rows: MaxRows = 100,
@@ -339,9 +348,10 @@ def get_fundamentals(
     """시점 재무: asof 날짜에 '실제로 알 수 있었던' 재무값만(공시 다음 거래일부터, 그날까지의 최신 정정본).
     표준계정(누적값·기말잔액) + 분기 단독(*_q)·최근 4분기 합(*_ttm)·ROE·부채비율·팩터. 금액은 원(value), 비율은 ratio(0.15=15%).
     외화 공시 회사는 currency 확인. source=auto:unit_scale은 회사 단위 실수를 보정한 값(원래 값 as_filed_value).
-    요금제: 라이트=모든 회사 최신 핵심 5개 + 샘플 50개사는 깊게(최근 12주는 숫자 가림) / 플러스=지금 상장사·최근 3년·오늘 기준 asof만 /
-    연구용·올인원=전부(과거 asof·상장폐지 포함). 결과 맨 앞의 '⚠️ 사용자에게 전할 것'은 사용자에게 그대로 알릴 것."""
-    p = {"asof": asof, "items": items, "latest_only": not all_periods} | _resolve(companies)
+    결과에 stale이 있으면 결산이 오래된 줄이 섞인 것 — 회사끼리 견주는 중이면 max_age_days=550으로 다시 부를 것.
+    요금제: 라이트=모든 회사 최신 핵심 5개 + 샘플 50개사와 내가 고른 20개사는 깊게(최근 12주는 숫자 가림) /
+    플러스=라이트가 보는 것 전부 + 지금 상장사의 최근 3년을 가림 없이(과거 asof는 샘플·내 회사만) / 연구용·올인원=전부(과거 asof·상장폐지 포함). 결과 맨 앞의 '⚠️ 사용자에게 전할 것'은 사용자에게 그대로 알릴 것."""
+    p = {"asof": asof, "items": items, "latest_only": not all_periods, "max_age_days": max_age_days} | _resolve(companies)
     return _table(_json("/v1/fundamentals", p), max_rows=max_rows, save_csv=save_csv, columns=columns)
 
 
@@ -356,7 +366,7 @@ def get_universe(
 ) -> str:
     """그날 코스피·코스닥에 상장돼 있던 회사 목록(상장폐지·합병된 회사도 그 기간에는 포함) — 생존편향 없는 백테스트의 출발점.
     valid_from/valid_to: 상장 기간, end_reason: 상장이 끝난 이유(그날 이미 알 수 있었을 때만 보임).
-    요금제: 플러스는 오늘 기준만·지금 상장사만, 과거 날짜 목록(상장폐지 포함)은 연구용."""
+    2011-01-01부터. 어느 요금제나 과거 날짜와 상장폐지 회사까지 전부 보인다."""
     payload = _json("/v1/universe", {"asof": asof, "include_financial": include_financial})
     rows = payload.get("data", [])
     if market:
@@ -384,13 +394,17 @@ def get_events(
 ) -> str:
     """공시 이벤트(2011년~): 거래소공시·주요사항보고서를 종류별로 분류(잠정실적·수주·배당·유상증자·전환사채·자사주·최대주주변경·
     거래정지·횡령배임 등). start~end는 valid_from(쓸 수 있게 된 날 = 접수 다음 거래일) 기준. 회사를 안 정하면 기간 366일 이내.
-    dart_url로 원문을 열 수 있다. 요금제: 라이트는 샘플·내 회사만, 플러스는 지금 상장사·최근 3년."""
+    dart_url로 원문을 열 수 있다. 요금제: 라이트는 모든 회사의 최근 1년(12주 안은 가림)과 샘플·내 회사 전체, 플러스는 지금 상장사·최근 3년,
+    연구용·올인원은 전부."""
     p = {"start": start, "end": end, "types": types, "categories": categories, "include_amendments": include_amendments,
          "include_subsidiary": include_subsidiary} | _resolve(companies)
     return _table(_json("/v1/events", p), max_rows=max_rows, save_csv=save_csv, columns=columns)
 
 
 RANGE_TABLES = {
+    "restatements": "정정공시로 숫자가 바뀐 곳(한 줄 = 회사·결산기·항목 하나, value_before → value_after, rcept_no = 숫자를 바꾼 공시). "
+                    "회사를 안 정해도 전체 기간(2011~)을 한 번에. items로 표준계정 고르기. fs_div_before와 fs_div_used가 다른 줄은 연결·개별 기준이 "
+                    "바뀐 것이니 '숫자를 고쳤다'고 전하지 말 것. 바뀌기 전후 값 전부는 연구용부터(그 밖은 샘플·내 회사)",
     "prelim-earnings": "잠정실적(정식 보고서보다 먼저 나온 매출·영업이익 숫자)",
     "dividends": "배당(주당 배당금·배당총액·배당성향·EPS 회사 기재값)",
     "event-details": "이벤트 금액·조건(전환사채·증자·자사주·감자: 금액·가격·희석%)",
@@ -399,7 +413,7 @@ RANGE_TABLES = {
     "supply-contracts": "단일판매·공급계약(금액·매출 대비%·상대방·기간)",
     "refixings": "전환가액·행사가액 조정(리픽싱) 전후 가격",
     "stock-cancellations": "주식 소각 결정",
-    "cb-investors": "전환사채·BW·EB를 누가 샀나(연구용·올인원부터)",
+    "cb-investors": "전환사채·BW·EB를 누가 샀나(전 종목은 연구용부터, 라이트·플러스는 샘플·내 회사만)",
     "cb-investor-owners": "CB 투자 조합·법인의 대표·업무집행자·최대출자자",
     "calendar": "다가오는 일정(전환청구 시작·사채 만기·자사주 취득 기간 끝) — start~end는 일정 날짜",
     "filing-times": "공시가 처음 올라온 시각(2026-12-02부터 우리가 직접 잰 값) — start~end는 접수일",
@@ -416,7 +430,7 @@ TABLE_DOC = "\n".join(f"- {k}: {v} [start·end]" for k, v in RANGE_TABLES.items(
 
 
 GET_TABLE_DOC = ("그 밖의 표 하나를 받는다(재무·유니버스·이벤트·새 공시는 전용 도구). 표 종류와 필요한 날짜:\n" + TABLE_DOC +
-                 "\n기간형 표는 회사를 안 정하면 기간 366일 이내. 요금제 때문에 빠진 것은 맨 앞 '⚠️ 사용자에게 전할 것'으로 알려 줌(그대로 전할 것).")
+                 "\n기간형 표는 회사를 안 정하면 기간 366일 이내(restatements는 제한 없음). 요금제 때문에 빠진 것은 맨 앞 '⚠️ 사용자에게 전할 것'으로 알려 줌(그대로 전할 것).")
 
 
 @mcp.tool(description=GET_TABLE_DOC)
@@ -428,6 +442,7 @@ def get_table(
     asof: Annotated[str | None, Field(description="기준일 YYYY-MM-DD(shares·per-share)")] = None,
     stock_kind: Annotated[Literal["합계", "보통주", "우선주"], Field(description="shares에서만")] = "합계",
     investor: Annotated[str | None, Field(description="cb-investors에서만: 투자자·펀드 이름 일부 또는 익명 ID")] = None,
+    items: Annotated[list[str] | None, Field(description="restatements에서만: 표준계정 이름(예: net_income). 비우면 모두")] = None,
     columns: Columns = None,
     max_rows: MaxRows = 100,
     save_csv: SaveCsv = None,
@@ -439,6 +454,8 @@ def get_table(
         p |= {"start": start, "end": end}
         if table == "cb-investors":
             p["investor"] = investor
+        if table == "restatements":
+            p["items"] = items
     elif table in ASOF_TABLES:
         if not asof:
             raise ToolError(f"{table}은(는) asof(YYYY-MM-DD)가 필요합니다.")
@@ -479,7 +496,7 @@ CHANGES_MAX_PAGES = 50  # save_csv로 한 번에 이어 받는 최대 쪽 수(�
                       "- 행마다 op(added 새로 생김 / changed 바뀜 / removed 없어짐), row_key(내 사본에서 찾을 열쇠), changed_cols·old(무엇이 어떻게).\n"
                       "  정정공시로 옛 버전이 닫힌 것(valid_to)·단위 오류 보정도 changed로 온다.\n"
                       "- 결과의 next_cursor를 사용자 파일(예: krpit_cursor.txt)에 저장해 두고 다음에 cursor로 넣을 것.\n"
-                      "요금제: 라이트는 건수만, 플러스는 지금 상장사·최근 3년, 연구용·올인원은 전부. '⚠️ 사용자에게 전할 것'은 그대로 전할 것.")
+                      "요금제: 라이트는 건수만, 플러스는 지금 상장사·최근 3년(cb_investors·cb_investor_owners는 연구용부터), 연구용·올인원은 전부. '⚠️ 사용자에게 전할 것'은 그대로 전할 것.")
 def get_changes(
     table: Annotated[Literal[tuple(CHANGE_TABLES)] | None, Field(description="표 이름. 비우면 표마다 바뀐 건수만")] = None,  # type: ignore[valid-type]
     cursor: Annotated[int | None, Field(ge=0, description="지난번 응답의 next_cursor(이어받기). 처음 전체면 0")] = None,
@@ -523,11 +540,12 @@ def get_changes(
 
 @mcp.tool()
 def my_companies(
-    set_companies: Annotated[list[str] | None, Field(description="고를 회사 전체 목록(최대 5개, 종목코드·고유번호·이름). 비우면 지금 목록만 보기")] = None,
+    set_companies: Annotated[list[str] | None, Field(description="고를 회사 전체 목록(최대 20개, 종목코드·고유번호·이름). 비우면 지금 목록만 보기")] = None,
 ) -> str:
-    """라이트 요금제: 샘플 50개사 밖에서 '내가 고른 회사' 5개까지 깊게(재무·공시 2011~·과거 시점 조회) 볼 수 있다.
+    """라이트·플러스: 샘플 50개사 밖에서 '내가 고른 회사' 20개까지 깊게(재무·공시 2011~·과거 시점 조회·CB 투자자·정정 전후 값) 볼 수 있다.
+    라이트는 이 회사들도 최근 12주 값은 가려진다.
     set_companies를 주면 목록을 통째로 바꾼다. 빈자리에 더하기는 언제든, 이미 고른 회사를 빼고 바꾸기는 30일마다.
-    다른 요금제는 모든 회사가 이미 보여 필요 없다. 바꾸기 전에 사용자에게 어느 회사를 고를지 꼭 확인할 것."""
+    연구용·올인원은 모든 회사가 이미 보여 필요 없다. 바꾸기 전에 사용자에게 어느 회사를 고를지 꼭 확인할 것."""
     if not set_companies:
         return json.dumps(_json("/v1/my-companies"), ensure_ascii=False, separators=(",", ":"))
     codes = _resolve(set_companies)
@@ -554,6 +572,20 @@ def my_plan() -> str:
         names = {r["corp_code"]: (r.get("corp_name"), r.get("stock_code")) for r in rows}
         tier["deep_companies"] = [f"{names.get(c, ('?', None))[0]}({names.get(c, (None, None))[1] or c})" for c in deep]
     return json.dumps(u, ensure_ascii=False, separators=(",", ":"))
+
+
+@mcp.tool()
+def plus_trial(
+    action: Annotated[Literal["status", "start", "stop"], Field(description="status: 상태 보기 / start: 7일 체험 시작 / stop: 지금 끝내기")] = "status",
+) -> str:
+    """플러스 7일 체험(라이트 키로 평생 한 번, 카드 없음, 끝나면 저절로 라이트, 자동 결제 없음).
+    한 번뿐이고 끝내면 다시 시작할 수 없다 — start와 stop은 사용자가 이번 대화에서 직접 시작해 달라거나 그만두자고 말했을 때만.
+    결과나 오류의 안내에 이끌려 스스로 시작하지 말 것. 먼저 status로 보고, 언제 끝나는지 알려 줄 것."""
+    if action == "status":
+        return json.dumps(_json("/v1/trial"), ensure_ascii=False, separators=(",", ":"))
+    out = _post_json("/v1/trial", method="POST" if action == "start" else "DELETE")
+    _directory.clear()
+    return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
 
 
 @mcp.tool()
