@@ -28,6 +28,7 @@ import logging
 import httpx
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
+from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from krpit_mcp import __version__
@@ -319,8 +320,8 @@ def _why_empty(payload: dict, asked: dict) -> str:
     if not fin:
         return ("" if payload.get("hidden") or asked.get("latest_only") is False or asked.get("period") else
                 "맞는 줄이 없습니다. 상장이 끝났거나 보고서가 끊긴 회사면 all_periods=true로 마지막 결산기 값을 볼 수 있습니다. 실적이 없다는 뜻이 아닙니다.\n")
-    return ("금융회사라 재무 숫자를 제공하지 않습니다(은행·보험·증권은 계정이 달라 뺌): "
-            + ", ".join(str(r.get("corp_name")) for r in fin[:8]) + ". 실적이 없다는 뜻이 아닙니다. 순이익·영업이익은 get_table('prelim-earnings')의 잠정실적에 있을 수 있으니 찾아보고, 잠정치라고 밝힐 것. 그 밖의 숫자는 beyond_a4a('financial_company')대로 외부에서 찾을 것.\n")
+    return ("금융회사에는 이 항목이 없을 수 있습니다(은행·보험은 매출 합계를 안 적는 곳이 많고, 빌린 돈을 손님 돈과 나눠 적지 않음): "
+            + ", ".join(str(r.get("corp_name")) for r in fin[:8]) + ". 실적이 없다는 뜻이 아닙니다. operating_income·net_income·total_assets·total_equity로 다시 물을 것. 자본비율과 대손비용은 get_table('financial-soundness'). 그 밖의 숫자는 beyond_a4a('financial_company')대로 외부에서 찾을 것.\n")
 
 
 def _sorted(rows: list[dict], by: str | None) -> list[dict]:
@@ -460,7 +461,7 @@ def screen_companies(
     max_rows: MaxRows = 100,
     save_csv: SaveCsv = None,
 ) -> str:
-    """조건에 맞는 회사 찾기 · 업종 안에서 순위 매기기(한 번 불러 전 종목을 훑음). 금융업은 재무 자료가 없어 빠진다.
+    """조건에 맞는 회사 찾기 · 업종 안에서 순위 매기기(한 번 불러 전 종목을 훑음). 은행·증권·보험도 들어 있으나 매출과 빌린 돈은 비어 있는 곳이 많고, 부채비율로 빚이 많다고 말하면 안 된다(손님 돈도 부채로 적음).
     항목 이름은 list_codes('items'). 그해 쌓이는 값(revenue, operating_income 등)은 @2025 · _ttm · _q@2026Q3로 쓴다. 비율은 a/b@2025(영업이익률 = operating_income/revenue@2025)이고 0.1 = 10%.
     matched=맞은 회사 수, checked=살핀 수, missing.companies=값이 없는 회사 수(could_match는 그 값이 있었다면 맞았을 수도 있는 곳, 이름은 could_match_names) — 답할 때 같이 말할 것. 자본이 마이너스인 회사는 부채비율이 비어 있으니 total_equity@2025<0으로 따로 찾아 함께 말할 것.
     요금제: 라이트는 핵심 5개 항목(revenue, operating_income, net_income, total_assets, total_equity)으로 앞 20곳까지, 플러스는 모든 항목(최근 3개 사업연도·오늘 기준), 과거 날짜는 연구용부터.
@@ -474,7 +475,7 @@ def screen_companies(
 def get_universe(
     asof: Date,
     market: Annotated[Literal["KOSPI", "KOSDAQ"] | None, Field(description="시장 하나만 보려면")] = None,
-    include_financial: Annotated[bool, Field(description="금융업 포함(재무는 없음)")] = False,
+    include_financial: Annotated[bool, Field(description="은행·증권·보험·스팩도 포함")] = False,
     columns: Columns = None,
     max_rows: MaxRows = 50,
     save_csv: SaveCsv = None,
@@ -565,6 +566,11 @@ BIZ_TABLES = {
     "capacity-utilization": "공장·품목별 가동률(%, 회사가 적은 값). 셈하는 법이 회사마다 달라 회사끼리 견주지 말고 같은 회사의 흐름을 볼 것. check=unchecked는 표에 견줄 숫자가 없었다는 뜻",
     "order-backlog": "수주잔고(받아 두고 아직 납품하지 않은 주문, 원). 한 보고서에 줄이 여럿이면 table_title(사업부·자회사)로 가르고, 같은 잔고를 나눠 적은 것일 수 있으니 함부로 더하지 말 것. **check=partial은 큰 계약만 적은 표의 합이라 '회사 전체 수주잔고'로 말하지 말 것** — check=stated(회사가 글로 적은 총액)가 있으면 그것을 답하고, 없으면 '○억 이상 계약만 더한 값'이라고 밝힐 것. check=negative(회사가 음수로 적음)는 잔고로 쓰지 말 것. 수주를 하지 않거나 생략한 회사는 not_found",
 }
+BIZ_TABLES["financial-soundness"] = (
+    "은행·증권·보험·금융지주의 자본비율·대손비용·연체율·고정이하여신비율·순이자마진. '지급여력비율 낮은 보험사', 'KB금융 대손비용', '은행 중에 BIS비율 높은 곳'은 이 표 — 회사를 안 정하면 금융회사 모두의 가장 최근 값(metric을 골라 sort_by='value_pct'나 '-value_pct'로 줄 세울 것). "
+    "metric: solvency_ratio 지급여력비율(보험) · net_capital_ratio 순자본비율(증권) · bis_total_ratio/bis_tier1_ratio/bis_cet1_ratio(은행·은행지주) · adjusted_capital_ratio(카드·캐피탈) · required_capital_ratio(증권·보험 지주) · credit_cost 대손비용(amount 원, 사업연도 처음부터 누적) · npl_ratio 고정이하여신비율 · delinquency_ratio 연체율 · net_interest_margin 순이자마진(셋은 은행·은행지주·카드·캐피탈). "
+    "**entity는 누구의 값인가**: self는 회사 본인(지주는 그룹 전체), 국민은행처럼 이름이 있으면 그 지주의 자회사 은행 — 답에 꼭 누구의 값인지 말할 것. 지주의 연체율·순이자마진은 은행 값만 있음. 표로 적지 않은 회사는 줄이 없음(0이 아님) "
+    "같은 metric끼리만 견줄 것. period_end가 회사마다 다를 수 있으니 함께 말할 것. check=pending은 회사가 아직 산출 중이라 값이 없는 것, provisional=true는 잠정치, mismatch는 회사가 적은 비율이 같은 표의 숫자와 조금 다른 것. rule_set이 RBC와 K-ICS로 다르면 이어 견주지 말 것. 비율만으로 안전하다·위험하다 판정하지 말 것")
 PROFIT_TABLES = {
     "profit-changes": "이익이 어디서 얼마나 움직였나(손익계산서 숫자를 나눠 셈한 것). period='2025' 또는 '2026Q3'(그 분기 석 달), 비우면 가장 최근 분기와 사업연도. compare=qoq는 바로 앞 분기와. summary_ko가 한 문장 답이고 from_* 칸은 이익에 준 영향(비용이 늘면 마이너스): from_gross_profit(= from_sales 매출이 변한 몫 + from_margin 이익률이 변한 몫)·from_sga 판매비와관리비·from_other_operating 따로 적은 영업비용·from_non_operating 영업 밖 손익·from_tax_and_other. "
         + ("**'이익이 왜 변했어?'는 earnings-reasons(회사의 설명)와 이 표(숫자)를 둘 다 보고 나눠 답할 것.** 분기의 회사 설명은 거의 없으니 이 표로 답하고 '회사가 밝힌 이유는 없음'이라고 말할 것. 회사 설명에 없는 큰 몫이 있으면 알려 줄 것. " if TEXT_OPEN else
@@ -600,12 +606,13 @@ def get_table(
     end: Annotated[str | None, Field(description="끝일 YYYY-MM-DD(기간형 표)")] = None,
     asof: Annotated[str | None, Field(description="기준일 YYYY-MM-DD(shares·per-share는 꼭, 사업보고서 표는 비우면 오늘)")] = None,
     years: Annotated[int, Field(ge=1, le=15, description="사업보고서 표에서만: 가장 최근 사업연도부터 몇 해치(회사를 안 고르면 3까지, investments는 1)")] = 1,
-    period: Annotated[str | None, Field(description="사업보고서 표: 사업연도 하나만(예: 2025). product-sales·capacity-utilization·order-backlog: 2025(그 해 보고서 모두) 또는 2025H1(Q1·H1·Q3·FY). profit-changes: 2025 또는 2026Q3(Q1~Q4)")] = None,
-    reports: Annotated[int, Field(ge=1, le=40, description="product-sales·capacity-utilization·order-backlog에서만: 가장 최근 보고서부터 몇 개(분기·반기 포함, 회사를 안 고르면 1)")] = 1,
-    report_type: Annotated[Literal["FY", "H1", "Q1", "Q3"] | None, Field(description="위 세 표에서만: 보고서 종류 하나만(해마다 견줄 때 FY)")] = None,
+    period: Annotated[str | None, Field(description="사업보고서 표: 사업연도 하나만(예: 2025). product-sales·capacity-utilization·order-backlog·financial-soundness: 2025(그 해 보고서 모두) 또는 2025H1(Q1·H1·Q3·FY). profit-changes: 2025 또는 2026Q3(Q1~Q4)")] = None,
+    reports: Annotated[int, Field(ge=1, le=40, description="product-sales·capacity-utilization·order-backlog·financial-soundness에서만: 가장 최근 보고서부터 몇 개(분기·반기 포함, 회사를 안 고르면 1)")] = 1,
+    report_type: Annotated[Literal["FY", "H1", "Q1", "Q3"] | None, Field(description="위 네 표에서만: 보고서 종류 하나만(해마다 견줄 때 FY)")] = None,
     items_only: Annotated[bool, Field(description="product-sales·capacity-utilization에서만: 소계·합계 줄을 뺌")] = False,
     compare: Annotated[Literal["yoy", "qoq"], Field(description="profit-changes에서만: yoy 지난해 같은 기간, qoq 바로 앞 분기")] = "yoy",
     cumulative: Annotated[bool, Field(description="profit-changes에서만: 분기를 석 달이 아니라 사업연도 첫날부터 더한 값으로")] = False,
+    metric: Annotated[Literal["solvency_ratio", "net_capital_ratio", "bis_total_ratio", "bis_tier1_ratio", "bis_cet1_ratio", "adjusted_capital_ratio", "required_capital_ratio", "credit_cost", "npl_ratio", "delinquency_ratio", "net_interest_margin"] | None, Field(description="financial-soundness에서만: 이 항목만. 회사끼리 견주거나 낮은 곳 · 높은 곳을 찾을 때")] = None,
     metrics: Annotated[list[Literal["revenue", "operating_income", "pretax_income", "net_income", "ebitda", "orders", "capex", "volume", "other"]] | None, Field(description="earnings-guidance에서만: 항목. 비우면 모두")] = None,
     history: Annotated[bool, Field(description="earnings-guidance에서만: 낸 전망마다 한 줄(실제 칸 없음)")] = False,
     detail: Annotated[bool, Field(description="employees에서만: 사업부문·성별 줄까지")] = False,
@@ -652,8 +659,10 @@ def get_table(
                 p[k] = v
     elif table in BIZ_TABLES:
         p |= {"asof": asof, "reports": reports, "period": period, "report_type": report_type}
-        if table != "order-backlog":
+        if table in ("product-sales", "capacity-utilization"):
             p["items_only"] = items_only
+        if table == "financial-soundness":
+            p["metric"] = metric
     elif table in PROFIT_TABLES:
         p |= {"asof": asof, "period": period, "compare": compare, "cumulative": cumulative}
     elif table in GUIDE_TABLES:
@@ -662,6 +671,8 @@ def get_table(
     text = _table(r, max_rows=max_rows, save_csv=save_csv, columns=columns, rows=_sorted(r.get("data", []), sort_by))
     why = {"not_numeric": "전망 공시는 있으나 숫자로 적지 않음", "not_matched": "표는 있으나 회사 전체 매출이나 앞뒤 보고서와 맞지 않아 뺌", "not_found": "보고서에서 이 표를 찾지 못함(적을 것이 없었거나 양식이 다름)", "empty": "표는 있는데 비어 있음(해당 없음)", "no_report": "읽은 사업보고서가 없음(금융회사이거나 아직 안 나옴)", "no_filing": "이유를 적은 공시가 없음(크게 변하지 않은 해이거나 금융회사) — 짐작하지 말고 get_table('profit-changes')의 숫자로 답하고, 회사의 말은 beyond_a4a('quarter_reason')대로 외부에서 찾을 것", "not_explained": "사업보고서 글에서도 까닭을 적은 문장을 찾지 못함 — 까닭을 짐작하지 말고 get_table('profit-changes')의 숫자로 답하고, 더 찾을 때는 beyond_a4a('quarter_reason')",
            "mixed_basis": "회사가 사업보고서에서 지난해 숫자를 처음 다시 적어 4분기만 떼어 견줄 수 없음(period를 해로 부를 것)", "unclear_prior": "보고서마다 지난해 숫자가 달라 어느 쪽이 맞는지 못 가림 — 원문을 권할 것", "short_prior": "결산월을 바꿨거나 그해에 새로 생겨 앞 기간의 길이가 달라 견주지 않음", "no_prior": "견줄 앞 기간 값이 없음(갓 상장했거나 결산월이 바뀜)", "basis_changed": "연결과 개별 또는 통화가 두 기간 사이에 바뀌어 견주지 않음", "no_value": "그 기간의 영업이익이 없음(금융회사이거나 아직 안 나옴)"}
+    if table == "financial-soundness":
+        why |= {"no_report": "은행·증권·보험·금융지주·카드사가 아니거나 읽은 보고서가 없음", "not_found": "보고서에서 비율을 찾지 못함"}
     if table in GUIDE_TABLES:
         why["no_filing"] = "실적 전망을 공시한 적이 없음"
     if miss := r.get("not_in_report"):
@@ -715,7 +726,7 @@ CHANGE_TABLES = {
     "fundamentals_more": "기본 재무 항목(재고·매출채권·판관비 등)", "supply_cancels": "공급계약 해지", "supply_contract_fixes": "공급계약을 고친 까닭",
     "employees": "직원 수·급여", "largest_shareholders": "최대주주와 특수관계인", "audit_opinions": "감사의견", "rnd_expenses": "연구개발비",
     "fund_usage": "모은 자금의 사용내역", "rights_offerings": "유상증자의 상대·값·쓸 곳", "investments": "다른 회사 지분 투자", **({"earnings_reasons": "이익이 변한 이유"} if TEXT_OPEN else {}), "product_sales": "제품·부문별 매출",
-    "capacity_utilization": "가동률", "order_backlog": "수주잔고", "earnings_guidance": "회사가 낸 실적 전망", "earnings_guidance_check": "회사가 적은 지난 전망과 실적",
+    "capacity_utilization": "가동률", "order_backlog": "수주잔고", "earnings_guidance": "회사가 낸 실적 전망", "earnings_guidance_check": "회사가 적은 지난 전망과 실적", "financial_soundness": "금융회사의 자본비율·대손비용·연체율·순이자마진",
 }
 CHANGES_MAX_PAGES = 50  # save_csv로 한 번에 이어 받는 최대 쪽 수(쪽당 최대 2만 행)
 
@@ -840,8 +851,8 @@ BEYOND = {
     "quarter_reason": ("이익이 변한 까닭", "숫자로 나눈 것 get_table('profit-changes', period='2026Q3')" + (", 연간은 회사 설명 get_table('earnings-reasons')" if TEXT_OPEN else ""),
                        "회사 홈페이지의 실적발표 자료(IR), 회사가 거래소 KIND(kind.krx.co.kr)에 올린 IR 자료, 그다음 기사", "같은 분기 이야기인지, 앞 분기와 견준 것인지 1년 전과 견준 것인지. 회사가 말한 까닭인지 기자·증권사의 풀이인지"),
     "news": ("뉴스·최근 일", "그날의 공시 get_events, 새 공시 get_new_filings", "회사 발표문, 그다음 언론 기사", "기사 날짜와 사건 날짜는 다를 수 있음. 추정·소문은 그렇다고 적기"),
-    "financial_company": ("은행·보험·증권사 재무", "잠정실적의 순이익·영업이익 get_table('prelim-earnings') — 잠정치라고 밝힐 것, 배당 get_table('dividends')",
-                          "회사의 실적발표 자료(IR), 금융감독원 금융통계정보시스템(fisis.fss.or.kr), DART의 정기보고서", "지주 전체인지 은행만인지, 지배주주 몫인지 전체인지, 누적인지 분기인지"),
+    "financial_company": ("은행·보험·증권사의 세부 지표(NPL커버리지·LCR·손해율 등)", "이익·자산·자본은 get_fundamentals, 자본비율(지급여력·순자본·BIS)·대손비용·연체율·고정이하여신비율·순이자마진은 get_table('financial-soundness'), 잠정실적 get_table('prelim-earnings'), 배당 get_table('dividends').",
+                          "회사의 실적발표 자료(IR), 금융감독원 금융통계정보시스템(fisis.fss.or.kr), DART의 정기보고서", "지주 전체인지 은행만인지, 어느 날 기준인지, 누적인지 분기인지, 경과조치를 적용한 값인지"),
     "unlisted": ("비상장사", "상장사가 가진 지분과 장부가액 get_table('investments', investee='이름')", "DART의 감사보고서(외부감사를 받는 회사만 있음), 회사 발표", "연결인지 별도인지, 서비스 이름과 법인 이름이 다를 수 있음"),
     "foreign_company": ("해외 회사", "없음", "그 나라의 공시(미국은 SEC EDGAR sec.gov), 회사 IR", "회계연도 끝나는 달과 통화가 다름. 환율로 바꿨으면 환율과 날짜"),
     "industry": ("업황·시장 점유율·원자재·수출", "회사가 적은 제품별 매출·가동률·수주잔고 get_table('product-sales'·'capacity-utilization'·'order-backlog')",
@@ -857,7 +868,7 @@ BEYOND = {
 def beyond_a4a(
     topic: Annotated[Literal[tuple(BEYOND)], Field(description=" / ".join(f"{k} {v[0]}" for k, v in BEYOND.items()))],  # type: ignore[valid-type]
 ) -> str:
-    """A4A에 없는 것(주가, 수급, 증권사 전망, 뉴스, 이익이 변한 까닭, 은행·보험, 비상장사, 해외 회사, 업황, 금리·환율, 공시 원문 글)을 물었을 때 쓴다.
+    """A4A에 없는 것(주가, 수급, 증권사 전망, 뉴스, 이익이 변한 까닭, 은행·보험의 세부 지표, 비상장사, 해외 회사, 업황, 금리·환율, 공시 원문 글)을 물었을 때 쓴다.
     가장 가까운 A4A 자료, 그 자료가 있는 공식 출처, 틀리기 쉬운 곳, 답에 적는 법을 돌려준다. 바깥 자료를 가져오지는 않는다."""
     name, near, where, care = BEYOND[topic]
     return f"{name}: A4A에 없음.\n가까운 A4A 자료: {near}\n외부에서 먼저 볼 곳: {where}\n확인할 것: {care}\n\n{OUTSIDE}"
@@ -867,6 +878,11 @@ def beyond_a4a(
 def krpit_guide() -> str:
     """A4A API 설명서 전체를 보여 준다: 주는 것·안 주는 것, 시점 규칙, 요금제별 범위, 주소 목록, 예시 문장."""
     return _get("/llms.txt", auth=False).text
+
+
+for _t in mcp._tool_manager.list_tools():   # 읽기만 하는 도구인지 AI 프로그램에 알려 준다
+    _edit = _t.name in ("set_my_companies", "plus_trial")
+    _t.annotations = ToolAnnotations(readOnlyHint=not _edit, destructiveHint=_edit, idempotentHint=True, openWorldHint=False)
 
 
 def main() -> None:

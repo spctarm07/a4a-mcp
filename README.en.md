@@ -48,7 +48,7 @@ You need `uv`. If you do not have it, run the one-line installer at https://docs
 **Claude Code** — one line in the terminal
 
 ```bash
-claude mcp add krpit --env KRPIT_API_KEY=your-key -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.7-py3-none-any.whl krpit-mcp
+claude mcp add krpit --env KRPIT_API_KEY=your-key -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.9-py3-none-any.whl krpit-mcp
 ```
 
 **Claude Desktop** — open `claude_desktop_config.json` from Settings → Developer → Edit Config, add the block below and restart the app.
@@ -58,7 +58,7 @@ claude mcp add krpit --env KRPIT_API_KEY=your-key -- uvx --from https://api.a4a.
   "mcpServers": {
     "krpit": {
       "command": "uvx",
-      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.7-py3-none-any.whl", "krpit-mcp"],
+      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.9-py3-none-any.whl", "krpit-mcp"],
       "env": { "KRPIT_API_KEY": "your-key" }
     }
   }
@@ -102,6 +102,7 @@ Company names in the data are Korean. Stock codes such as 005930 always work.
 | Other tables | Preliminary earnings figures, dividends, share counts, book value per share, insider and 5% holdings, supply contracts, refixings, company name history |
 | Where profit moved | How much of a profit change came from sales and from each cost |
 | Sales by product, utilization, order backlog | What was sold, how busy the plants were, work still to deliver |
+| Financial companies | Capital ratios of banks, brokers and insurers; credit costs, delinquency and NPL ratios of banks and card companies; net interest margin of banks. Since 2015 |
 | Company guidance | Targets the company filed and what it actually reported |
 | Annual report tables | Headcount and average pay, largest shareholders, audit opinions, R&D spending, use of raised funds, stakes in other companies. From fiscal 2011 |
 | New filings | The time a filing first appeared, with key figures |

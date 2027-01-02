@@ -48,7 +48,7 @@ https://a4a.kr/contact 에서 이메일만 적으면 됩니다. 확인 메일의
 **Claude Code** — 터미널에 한 줄
 
 ```bash
-claude mcp add krpit --env KRPIT_API_KEY=발급받은키 -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.7-py3-none-any.whl krpit-mcp
+claude mcp add krpit --env KRPIT_API_KEY=발급받은키 -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.9-py3-none-any.whl krpit-mcp
 ```
 
 **Claude Desktop** — 설정 → 개발자 → Edit Config에서 열리는 `claude_desktop_config.json`에 아래를 넣고 앱을 다시 켭니다.
@@ -58,7 +58,7 @@ claude mcp add krpit --env KRPIT_API_KEY=발급받은키 -- uvx --from https://a
   "mcpServers": {
     "krpit": {
       "command": "uvx",
-      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.7-py3-none-any.whl", "krpit-mcp"],
+      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.9-py3-none-any.whl", "krpit-mcp"],
       "env": { "KRPIT_API_KEY": "발급받은키" }
     }
   }
@@ -100,6 +100,7 @@ claude mcp add krpit --env KRPIT_API_KEY=발급받은키 -- uvx --from https://a
 | 그 밖의 표 | 잠정실적 숫자, 배당, 주식 수, 주당순자산, 임원·5% 지분 변동, 공급계약, 리픽싱, 회사 이름 변경 기록 |
 | 이익이 어디서 움직였나 | 이익이 매출·비용 가운데 어디서 얼마나 움직였는지 숫자로 나눈 것 |
 | 제품별 매출, 가동률, 수주잔고 | 무엇을 얼마나 팔았나, 공장이 얼마나 돌았나, 남은 일감 |
+| 금융회사 숫자 | 은행·증권·보험의 자본비율, 은행·카드사의 대손비용·연체율·고정이하여신비율, 은행의 순이자마진. 2015년부터 |
 | 회사가 낸 실적 전망 | 회사가 공시한 목표와 실제 결과 |
 | 사업보고서의 표 | 직원 수와 평균 급여, 최대주주 지분, 감사의견, 연구개발비, 모은 자금의 사용내역, 다른 회사 지분 투자. 2011 사업연도부터 |
 | 새 공시 | 공시가 처음 올라온 시각과 핵심 숫자 |
@@ -131,7 +132,7 @@ AI가 알아서 골라 쓰므로 외울 필요는 없습니다.
 | `screen_companies` | 조건으로 회사 찾기. "3년 내리 적자인 코스닥 회사", "게임 업종 이익률 순위" |
 | `get_universe` | 그날 상장돼 있던 회사 목록 |
 | `get_events` | 공시 이벤트 |
-| `get_table` | 정정으로 바뀐 숫자, 잠정실적, 배당, 지분, 공급계약과 그 뒷이야기, 위험 공시 이력, 이익이 어디서 움직였나, 제품별 매출, 수주잔고, 직원 수, 리픽싱, 주식 수, 주당순자산 등 |
+| `get_table` | 정정으로 바뀐 숫자, 잠정실적, 배당, 지분, 공급계약과 그 뒷이야기, 위험 공시 이력, 이익이 어디서 움직였나, 제품별 매출, 수주잔고, 금융회사 자본비율과 연체율, 직원 수, 리픽싱, 주식 수, 주당순자산 등 |
 | `get_new_filings` | 새 공시 |
 | `get_changes` | 지난번 이후 바뀐 것만 |
 | `my_companies` | 라이트와 플러스에서 내가 고른 20개사 보기 |
