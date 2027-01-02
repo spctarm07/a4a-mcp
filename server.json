@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "kr.a4a/korean-stocks",
+  "title": "A4A Korean Stocks",
+  "description": "Point-in-time Korean stock financials (KOSPI/KOSDAQ) from DART, incl. delisted. For backtests.",
+  "version": "1.0.0",
+  "websiteUrl": "https://a4a.kr/chart?from=mcp-registry",
+  "repository": {
+    "url": "https://github.com/spctarm07/a4a-mcp",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://a4a.kr/mcp"
+    }
+  ]
+}

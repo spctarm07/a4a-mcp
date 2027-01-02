@@ -2,14 +2,40 @@
 
 # A4A API MCP — connect your AI to Korean listed-company financials and filings
 
-Ask an AI such as Claude "What was Samsung Electronics' revenue as known on 2019-05-01?" and it fetches the value **that was actually knowable on that date** from A4A API. No code to write, and setup is one line.
+Ask an AI such as Claude "What was Samsung Electronics' revenue as known on 2019-05-01?" and it fetches the value **that was actually knowable on that date** from A4A API. No code to write and nothing to install.
 
 A4A API is point-in-time data on financial statements and regulatory filings for companies listed on KOSPI and KOSDAQ. Delisted companies are kept, so it fits backtesting, factor research and filing analysis.
 
 - Overview and free sign-up: https://a4a.kr
 - Python examples: https://github.com/spctarm07/a4a-examples
 
-## Get started in 3 steps
+## The easy way: connect without installing anything
+
+You do not need a key. Sign in with your email when you connect. If you are new, a free account is created at that point.
+
+**Claude** — add [A4A Korean Stocks](https://claude.ai/directory/connectors/a4a-korean-stocks) from the connector directory.
+
+**Claude Code** — run this line, then open `/mcp` inside Claude Code to sign in.
+
+```bash
+claude mcp add --transport http a4a https://a4a.kr/mcp
+```
+
+**Cursor** — put this in `~/.cursor/mcp.json`.
+
+```json
+{
+  "mcpServers": {
+    "a4a": { "url": "https://a4a.kr/mcp" }
+  }
+}
+```
+
+For other AI tools that accept a remote MCP address, try `https://a4a.kr/mcp`. Mention A4A in your first question, as in "Analyze Samsung Electronics with A4A". Charts that open beside the chat start with the Plus plan, and a free 7-day trial lets you try them first. The sign-in page is in Korean.
+
+## Run it on your own computer: 3 steps
+
+Use this if you want large results saved as CSV files or prefer to manage the key yourself.
 
 ### 1. Get a free key
 
@@ -22,7 +48,7 @@ You need `uv`. If you do not have it, run the one-line installer at https://docs
 **Claude Code** — one line in the terminal
 
 ```bash
-claude mcp add krpit --env KRPIT_API_KEY=your-key -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.3-py3-none-any.whl krpit-mcp
+claude mcp add krpit --env KRPIT_API_KEY=your-key -- uvx --from https://api.a4a.kr/downloads/krpit_mcp-0.1.7-py3-none-any.whl krpit-mcp
 ```
 
 **Claude Desktop** — open `claude_desktop_config.json` from Settings → Developer → Edit Config, add the block below and restart the app.
@@ -32,7 +58,7 @@ claude mcp add krpit --env KRPIT_API_KEY=your-key -- uvx --from https://api.a4a.
   "mcpServers": {
     "krpit": {
       "command": "uvx",
-      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.3-py3-none-any.whl", "krpit-mcp"],
+      "args": ["--from", "https://api.a4a.kr/downloads/krpit_mcp-0.1.7-py3-none-any.whl", "krpit-mcp"],
       "env": { "KRPIT_API_KEY": "your-key" }
     }
   }
@@ -69,15 +95,19 @@ Company names in the data are Korean. Stock codes such as 005930 always work.
 
 | Data | Contents |
 |---|---|
-| Point-in-time financials | 24 standard accounts, single-quarter values, trailing four quarters, ROE, debt ratio, factors. From 2011 |
+| Point-in-time financials | 24 standard accounts plus 10 more such as inventories, trade receivables, PP&E and SG&A, single-quarter values, trailing four quarters, ROE, debt ratio, factors. From 2011 |
 | Listed companies on a date | Delisted and merged companies are included for the period they were listed |
 | Filing events | Preliminary earnings, contracts, dividends, rights offerings, convertible bonds, buybacks and more, 90 types. From 2011 |
 | Event amounts and terms | Amount, price and dilution for convertible bonds, offerings and buybacks |
 | Other tables | Preliminary earnings figures, dividends, share counts, book value per share, insider and 5% holdings, supply contracts, refixings, company name history |
+| Where profit moved | How much of a profit change came from sales and from each cost |
+| Sales by product, utilization, order backlog | What was sold, how busy the plants were, work still to deliver |
+| Company guidance | Targets the company filed and what it actually reported |
+| Annual report tables | Headcount and average pay, largest shareholders, audit opinions, R&D spending, use of raised funds, stakes in other companies. From fiscal 2011 |
 | New filings | The time a filing first appeared, with key figures |
 | Changes only | Rows added or changed since your last fetch |
 
-There are no prices, volumes, market caps, fund flows or news. Compute PER and PBR from your own prices and the book value per share and share counts in A4A API. The tool descriptions tell the AI not to invent values that are not there.
+There are no prices, volumes, market caps, fund flows or news. When you ask for these, the AI is told to answer first with A4A data, then look up the rest on the web and list it separately under its own heading with a source for every line. Web search is a feature of your AI app, and A4A does not verify outside data.
 
 ## What the free plan covers
 
@@ -89,7 +119,7 @@ There are no prices, volumes, market caps, fund flows or news. Compute PER and P
 
 When something is left out because of your plan, the AI tells you what was left out. Plans are compared at https://a4a.kr/pricing.
 
-## 12 tools
+## 16 tools
 
 The AI picks the right one, so there is nothing to memorize.
 
@@ -97,15 +127,19 @@ The AI picks the right one, so there is nothing to memorize.
 |---|---|
 | `find_company` | Find a company by name or stock code. Former names work too |
 | `get_fundamentals` | Financials as known on a date |
+| `screen_companies` | Find companies by conditions, such as three straight years of losses, or rank an industry by margin |
 | `get_universe` | Companies listed on a date |
 | `get_events` | Filing events |
-| `get_table` | Restated figures, preliminary earnings, dividends, holdings, supply contracts, refixings, share counts, book value per share and more |
+| `get_table` | Restated figures, preliminary earnings, dividends, holdings, supply contracts and what became of them, risk filings, refixings, share counts, book value per share and more |
 | `get_new_filings` | New filings |
 | `get_changes` | Only what changed since last time |
-| `my_companies` | View or set your 20 chosen companies on the free plan and Plus |
+| `my_companies` | View your 20 chosen companies on the free plan and Plus |
+| `set_my_companies` | Change your chosen companies |
 | `list_codes` | Names of financial items and event types |
 | `my_plan` | Your plan scope and today's usage |
-| `plus_trial` | View, start or end the 7-day Plus trial. Just ask the AI to start it |
+| `trial_status` | See whether the 7-day Plus trial is available and when it ends |
+| `plus_trial` | Start or end the 7-day Plus trial. Just ask the AI to start it |
+| `beyond_a4a` | For things A4A does not have, such as prices, news and analyst forecasts: where to look and how to cite it |
 | `krpit_guide` | The full guide for AI agents |
 
 For large results, ask the AI to save a CSV file. The full result goes to the file and only a summary stays in the chat.
